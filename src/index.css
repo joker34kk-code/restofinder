@@ -1,0 +1,42 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-neutral-950 text-white antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Carte sombre : les tuiles OpenStreetMap sont inversées pour un rendu noir */
+.map-dark .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.95);
+}
+
+.map-dark .leaflet-container {
+  background: #0a0a0a;
+}
+
+.leaflet-control-attribution {
+  background: rgba(10, 10, 10, 0.75) !important;
+  color: #a3a3a3 !important;
+}
+
+.leaflet-control-attribution a {
+  color: #fb923c !important;
+}
+
+.leaflet-bar a {
+  background: #171717 !important;
+  color: #ffffff !important;
+  border-color: #404040 !important;
+}
