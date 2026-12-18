@@ -1,14 +1,15 @@
+
 import { CONFIG } from '../config';
 import type { City, OsmType } from '../types/restaurant';
 import { TTLCache } from '../utils/cache';
 
-/** Élément brut renvoyé par Nominatim (format jsonv2). */
 interface NominatimItem {
   lat: string;
   lon: string;
   name?: string;
   display_name: string;
-  class: string;
+  class?: string;
+  category?: string;
   type: string;
   addresstype?: string;
   osm_type: OsmType;
@@ -19,7 +20,6 @@ interface NominatimItem {
 
 export class GeocodingError extends Error {}
 
-/** Seuls les types « ville » sont proposés (pas les pays, régions ou rues). */
 const CITY_TYPES = new Set([
   'city',
   'town',
@@ -31,15 +31,25 @@ const CITY_TYPES = new Set([
   'city_district',
 ]);
 
-const cache = new TTLCache<City[]>(CONFIG.citySearchCacheTtlMs, CONFIG.maxCacheEntries);
+const cache = new TTLCache<City[]>(
+  CONFIG.citySearchCacheTtlMs,
+  CONFIG.maxCacheEntries
+);
 
 function isCity(item: NominatimItem): boolean {
   const kind = item.addresstype ?? item.type;
-  return (item.class === 'place' || item.class === 'boundary') && CITY_TYPES.has(kind);
+  const category = item.class ?? item.category;
+
+  return (
+    CITY_TYPES.has(kind) &&
+    (category === 'place' || category === 'boundary' || category === undefined)
+  );
 }
 
 function toCity(item: NominatimItem): City {
-  const [south, north, west, east] = item.boundingbox.map(Number) as City['boundingBox'];
+  const [south, north, west, east] =
+    item.boundingbox.map(Number) as City['boundingBox'];
+
   return {
     id: `${item.osm_type}/${item.osm_id}`,
     name: item.name || item.display_name.split(',')[0].trim(),
@@ -53,8 +63,10 @@ function toCity(item: NominatimItem): City {
   };
 }
 
-/** Recherche de villes par nom. Résultats mis en cache pour respecter la politique d'usage de Nominatim. */
-export async function searchCities(term: string, signal?: AbortSignal): Promise<City[]> {
+export async function searchCities(
+  term: string,
+  signal?: AbortSignal
+): Promise<City[]> {
   const query = term.trim();
   if (query.length < 2) return [];
 
@@ -71,24 +83,27 @@ export async function searchCities(term: string, signal?: AbortSignal): Promise<
   });
 
   let response: Response;
+
   try {
-    response = await fetch(`${CONFIG.nominatimUrl}?${params.toString()}`, {
-      signal,
-      headers: { Accept: 'application/json' },
-    });
+    response = await fetch(
+      `${CONFIG.nominatimUrl}?${params.toString()}`,
+      { signal, headers: { Accept: 'application/json' } }
+    );
   } catch (err) {
     if (signal?.aborted) throw err;
-    throw new GeocodingError('Impossible de rechercher les villes. Vérifiez votre connexion puis réessayez.');
+    throw new GeocodingError('Impossible de rechercher les villes. Vérifiez votre connexion.');
   }
 
   if (response.status === 429) {
     throw new GeocodingError('Trop de recherches envoyées. Patientez quelques secondes.');
   }
+
   if (!response.ok) {
-    throw new GeocodingError(`Le service de recherche a répondu avec l'erreur ${response.status}.`);
+    throw new GeocodingError(`Erreur du service : ${response.status}.`);
   }
 
   let items: NominatimItem[];
+
   try {
     items = (await response.json()) as NominatimItem[];
   } catch {
@@ -97,10 +112,13 @@ export async function searchCities(term: string, signal?: AbortSignal): Promise<
 
   const seen = new Set<string>();
   const cities: City[] = [];
+
   for (const item of items) {
     if (!isCity(item)) continue;
+
     const city = toCity(item);
     if (seen.has(city.id)) continue;
+
     seen.add(city.id);
     cities.push(city);
   }
