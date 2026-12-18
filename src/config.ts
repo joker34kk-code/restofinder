@@ -9,8 +9,9 @@ const splitList = (value: string | undefined, fallback: string[]): string[] =>
 export const CONFIG = {
   nominatimUrl: import.meta.env.VITE_NOMINATIM_URL || 'https://nominatim.openstreetmap.org/search',
   overpassUrls: splitList(import.meta.env.VITE_OVERPASS_URLS, [
-    'https://overpass-api.de/api/interpreter',
-    'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+]),
   ]),
   tileUrl: import.meta.env.VITE_TILE_URL || 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
 
